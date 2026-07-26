@@ -1,68 +1,10 @@
 # WhatsApp Web API - System & Function Execution Flow
 
-This document details the function execution workflow, helper functions, and `@g.us` vs `@c.us` routing logic for [`index.js`](index.js).
+This document details the complete 4-layer system architecture, function execution workflow, and `@g.us` vs `@c.us` routing logic for [`index.js`](index.js).
 
 ---
 
-## 1. Core Functions Execution Flowchart
-
-```mermaid
-flowchart TD
-    subgraph STARTUP ["Startup Phase"]
-        F_LOCK["cleanChromiumLocks(dir)<br/><i>index.js#L10</i>"]
-        F_LOCK -->|Delete stale SingletonLock| INIT_WA["client.initialize()<br/>Initialize WhatsApp & Puppeteer"]
-    end
-
-    subgraph POST_SEND ["POST /send Function Execution Pipeline"]
-        REQ["HTTP POST /send"] --> CHK_READY{"clientState.status == 'READY'?"}
-        CHK_READY -->|No| ERR_503["Return 503 Client Not Ready"]
-        
-        CHK_READY -->|Yes| F1
-        
-        subgraph F1_BOX ["1. formatRecipientId(to) — index.js#L194"]
-            F1["formatRecipientId(to)"] --> CHK_G{"Contains '@g.us'?"}
-            CHK_G -->|Yes| G_OUT["recipientId = id@g.us<br/>chatType = 'GROUP'"]
-            CHK_G -->|No| CHK_C{"Contains '@c.us'?"}
-            CHK_C -->|Yes| C_OUT["recipientId = id@c.us<br/>chatType = 'PERSONAL'"]
-            CHK_C -->|No| DEF_OUT["Clean non-digits & append '@c.us'<br/>chatType = 'PERSONAL'"]
-        end
-
-        G_OUT --> F2
-        C_OUT --> F2
-        DEF_OUT --> F2
-
-        subgraph F2_BOX ["2. resolveMediaPayload(options) — index.js#L222"]
-            F2["resolveMediaPayload(options)"] --> CHK_FILE{"fileInput provided?"}
-            CHK_FILE -->|Yes| M_FILE["MessageMedia.fromFilePath(resolvedPath)"]
-            CHK_FILE -->|No| CHK_URL{"urlInput provided?"}
-            CHK_URL -->|Yes| M_URL["MessageMedia.fromUrl(urlInput, {unsafeMime: true})"]
-            CHK_URL -->|No| CHK_B64{"mediaBase64 provided?"}
-            CHK_B64 -->|Yes| M_B64["new MessageMedia(mimetype, mediaBase64, filename)"]
-            CHK_B64 -->|No| M_NULL["media = null (Text Only)"]
-        end
-
-        M_FILE --> F3
-        M_URL --> F3
-        M_B64 --> F3
-        M_NULL --> F3
-
-        subgraph F3_BOX ["3. simulateTyping(client, recipientId) — index.js#L255"]
-            F3["simulateTyping(client, recipientId)"] --> TYP_ON["chat.sendStateTyping()"]
-            TYP_ON --> TYP_WAIT["Random Delay: 1500ms - 3500ms"]
-            TYP_WAIT --> TYP_OFF["chat.clearState()"]
-        end
-
-        TYP_OFF --> SEND_EXEC["client.sendMessage(recipientId, content, options)"]
-        SEND_EXEC --> RET_200["Return 200 OK JSON<br/>{ success: true, chatType, messageId, to, body }"]
-    end
-
-    subgraph SHUTDOWN ["Shutdown Phase"]
-        SIG["SIGINT / SIGTERM"] --> F_SHUT["handleShutdown(signal)<br/><i>index.js#L346</i>"]
-        F_SHUT --> DESTROY["client.destroy()<br/>process.exit(0)"]
-    end
-```
-
-## 2. Detailed System Architecture Workflow
+## 1. 4-Layer System Architecture Workflow
 
 ```mermaid
 flowchart TD
@@ -123,22 +65,73 @@ flowchart TD
     RESP --> CLI1
 ```
 
----
-
-## 3. System Architecture & Execution Flow Diagrams
-
-### Core Function Execution Flowchart
-![Core Function Execution Flowchart](./index_js_function_flowchart.png)
-
-### 4-Layer System Architecture Flow
 ![System Architecture Overview](./system_architecture_flowchart.png)
 
-### Index.js Detailed Execution Flow
-![Index.js Execution Flowchart](./index_js_flowchart.png)
+---
+
+## 2. Core Functions Execution Flowchart
+
+```mermaid
+flowchart TD
+    subgraph STARTUP ["Startup Phase"]
+        F_LOCK["cleanChromiumLocks(dir)<br/><i>index.js#L10</i>"]
+        F_LOCK -->|Delete stale SingletonLock| INIT_WA["client.initialize()<br/>Initialize WhatsApp & Puppeteer"]
+    end
+
+    subgraph POST_SEND ["POST /send Function Execution Pipeline"]
+        REQ["HTTP POST /send"] --> CHK_READY{"clientState.status == 'READY'?"}
+        CHK_READY -->|No| ERR_503["Return 503 Client Not Ready"]
+        
+        CHK_READY -->|Yes| F1
+        
+        subgraph F1_BOX ["1. formatRecipientId(to) — index.js#L194"]
+            F1["formatRecipientId(to)"] --> CHK_G{"Contains '@g.us'?"}
+            CHK_G -->|Yes| G_OUT["recipientId = id@g.us<br/>chatType = 'GROUP'"]
+            CHK_G -->|No| CHK_C{"Contains '@c.us'?"}
+            CHK_C -->|Yes| C_OUT["recipientId = id@c.us<br/>chatType = 'PERSONAL'"]
+            CHK_C -->|No| DEF_OUT["Clean non-digits & append '@c.us'<br/>chatType = 'PERSONAL'"]
+        end
+
+        G_OUT --> F2
+        C_OUT --> F2
+        DEF_OUT --> F2
+
+        subgraph F2_BOX ["2. resolveMediaPayload(options) — index.js#L222"]
+            F2["resolveMediaPayload(options)"] --> CHK_FILE{"fileInput provided?"}
+            CHK_FILE -->|Yes| M_FILE["MessageMedia.fromFilePath(resolvedPath)"]
+            CHK_FILE -->|No| CHK_URL{"urlInput provided?"}
+            CHK_URL -->|Yes| M_URL["MessageMedia.fromUrl(urlInput, {unsafeMime: true})"]
+            CHK_URL -->|No| CHK_B64{"mediaBase64 provided?"}
+            CHK_B64 -->|Yes| M_B64["new MessageMedia(mimetype, mediaBase64, filename)"]
+            CHK_B64 -->|No| M_NULL["media = null (Text Only)"]
+        end
+
+        M_FILE --> F3
+        M_URL --> F3
+        M_B64 --> F3
+        M_NULL --> F3
+
+        subgraph F3_BOX ["3. simulateTyping(client, recipientId) — index.js#L255"]
+            F3["simulateTyping(client, recipientId)"] --> TYP_ON["chat.sendStateTyping()"]
+            TYP_ON --> TYP_WAIT["Random Delay: 1500ms - 3500ms"]
+            TYP_WAIT --> TYP_OFF["chat.clearState()"]
+        end
+
+        TYP_OFF --> SEND_EXEC["client.sendMessage(recipientId, content, options)"]
+        SEND_EXEC --> RET_200["Return 200 OK JSON<br/>{ success: true, chatType, messageId, to, body }"]
+    end
+
+    subgraph SHUTDOWN ["Shutdown Phase"]
+        SIG["SIGINT / SIGTERM"] --> F_SHUT["handleShutdown(signal)<br/><i>index.js#L346</i>"]
+        F_SHUT --> DESTROY["client.destroy()<br/>process.exit(0)"]
+    end
+```
+
+![Core Function Execution Flowchart](./index_js_function_flowchart.png)
 
 ---
 
-## 4. Function Reference & Execution Table
+## 3. Function Reference & Execution Table
 
 | Layer | Function Name | Location | Description |
 | :--- | :--- | :--- | :--- |
@@ -150,7 +143,7 @@ flowchart TD
 
 ---
 
-## 5. Sequence Diagram (`POST /send` Detailed Execution)
+## 4. Sequence Diagram (`POST /send` Detailed Execution)
 
 ```mermaid
 sequenceDiagram
