@@ -1,5 +1,5 @@
 const express = require('express');
-const { Client, LocalAuth, MessageMedia } = require('whatsapp-web.js');
+const { Client, LocalAuth, MessageMedia, Buttons, List } = require('whatsapp-web.js');
 const QRCode = require('qrcode');
 const qrcodeTerminal = require('qrcode-terminal');
 const fs = require('fs');
@@ -118,55 +118,70 @@ async function handleSuryaGreeting(msg) {
 *_${currentDateTime}_*`);
 }
 
+async function sendUrlImage(msg, name, mediaUrl, caption) {
+    try {
+        console.log(`Sending ${name} to ${msg.from}...`);
+        await msg.reply(`Fetching ${name} image...`);
+        const media = await MessageMedia.fromUrl(mediaUrl, { unsafeMime: true });
+        return await client.sendMessage(msg.from, media, { caption });
+    } catch (err) {
+        console.error(`Error sending ${name} image:`, err);
+        return await msg.reply(`Failed to load ${name} image.`);
+    }
+}
+
 client.on('message_create', async msg => {
     const text = msg.body ? msg.body.trim().toLowerCase() : '';
     if (!text) return;
 
     // Interactive Menu command
     if (text === '/menu' || text === 'menu' || text === 'help') {
-        const menuText = `📱 *WhatsApp Web API Interactive Menu*
+        const menuText = `*WhatsApp Web API Interactive Menu*
 
 Select an option by sending the number or keyword:
 
-1️⃣ *Option 1* — Send Index.js Execution Flowchart
-2️⃣ *Option 2* — Send Core Function Execution Flowchart
-3️⃣ *Option 3* — Surya Special Greeting
+1. Send Index.js Execution Flowchart
+2. Send Core Function Execution Flowchart
+3. Whisper of the Heart
+4. Surya
 
-_Type 1, 2, 3, or /menu anytime!_`;
+_Type 4 for the best option_`;
         return await msg.reply(menuText);
     }
 
     // Option 1: Detailed Execution Flowchart
-    if (text === '1' || text === 'index_js_flowchart' || text === '/flowchart1') {
-        try {
-            console.log(`Sending Option 1 Flowchart to ${msg.from}...`);
-            await msg.reply('⏳ Fetching Execution Flowchart image...');
-            const mediaUrl = 'https://github.com/rendranets/wa-api/blob/main/docs/assets/index_js_flowchart.png?raw=true';
-            const media = await MessageMedia.fromUrl(mediaUrl, { unsafeMime: true });
-            return await client.sendMessage(msg.from, media, { caption: '📊 *Index.js Detailed Execution Flowchart*' });
-        } catch (err) {
-            console.error('Error sending Option 1 image:', err);
-            return await msg.reply('❌ Failed to load Option 1 flowchart image.');
-        }
+    if (text === '1' || text === 'index_js_flowchart' || text === '/flowchart1' || text.includes('1. index flowchart')) {
+        return await sendUrlImage(
+            msg,
+            'Option 1 Flowchart',
+            'https://github.com/rendranets/wa-api/blob/main/docs/assets/index_js_flowchart.png?raw=true',
+            '*Index.js Detailed Execution Flowchart*'
+        );
     }
 
     // Option 2: Core Function Flowchart
-    if (text === '2' || text === 'index_js_function_flowchart' || text === '/flowchart2') {
-        try {
-            console.log(`Sending Option 2 Function Flowchart to ${msg.from}...`);
-            await msg.reply('⏳ Fetching Function Flowchart image...');
-            const mediaUrl = 'https://github.com/rendranets/wa-api/blob/main/docs/assets/index_js_function_flowchart.png?raw=true';
-            const media = await MessageMedia.fromUrl(mediaUrl, { unsafeMime: true });
-            return await client.sendMessage(msg.from, media, { caption: '⚙️ *Core Function Execution Flowchart*' });
-        } catch (err) {
-            console.error('Error sending Option 2 image:', err);
-            return await msg.reply('❌ Failed to load Option 2 flowchart image.');
-        }
+    if (text === '2' || text === 'index_js_function_flowchart' || text === '/flowchart2' || text.includes('2. function flowchart')) {
+        return await sendUrlImage(
+            msg,
+            'Option 2 Function Flowchart',
+            'https://github.com/rendranets/wa-api/blob/main/docs/assets/index_js_function_flowchart.png?raw=true',
+            '*Core Function Execution Flowchart*'
+        );
     }
 
     // Option 3 / sur / surya command
-    if (text === '3' || text === 'sur' || text === 'surya') {
+    if (text === '3' || text === 'sur' || text === '/whisper of heart' || text.includes('3. whisper of heart')) {
         return await handleSuryaGreeting(msg);
+    }
+
+    // Option 4: Whisper of the Heart
+    if (text === '4' || text === 'Surya' || text === '/surya' || text.includes('4. Surya')) {
+        return await sendUrlImage(
+            msg,
+            'Option 4 Surya selfie picture',
+            'https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcQix15w88hkbmNpjOKAyw79t5WBbl6QZl67okK5lFvOlZsMBB2Alge-dww&s=10',
+            '*Surya Pandu Winoto 2026 selfie picture*'
+        );
     }
 });
 
@@ -192,23 +207,20 @@ client.on('disconnected', async (reason) => {
     }
     // Re-initialize client if disconnected with a 10s delay to avoid spamming the connection
     console.log('Waiting 10 seconds before re-initializing client...');
-    setTimeout(() => {
-        cleanChromiumLocks('./.wwebjs_auth');
-        client.initialize().catch(err => {
-            console.error('Failed to initialize client after disconnect:', err);
-            clientState.status = 'ERROR';
-            clientState.error = err.message;
-        });
-    }, 10000);
+    setTimeout(initClient, 10000);
 });
 
+function initClient() {
+    cleanChromiumLocks('./.wwebjs_auth');
+    client.initialize().catch(err => {
+        console.error('Failed to initialize WhatsApp client:', err);
+        clientState.status = 'ERROR';
+        clientState.error = err.message;
+    });
+}
+
 // Start WhatsApp Client
-cleanChromiumLocks('./.wwebjs_auth');
-client.initialize().catch(err => {
-    console.error('Failed to initialize client:', err);
-    clientState.status = 'ERROR';
-    clientState.error = err.message;
-});
+initClient();
 
 // HTTP Routes
 
@@ -242,20 +254,11 @@ app.get('/qr', (req, res) => {
 // Helper functions for /send endpoint
 
 function formatRecipientId(to) {
-    let recipientId = to.toString().trim();
-
-    // 1. If 'to' contains or ends with @g.us -> Group Message
-    if (recipientId.includes('@g.us')) {
-        return recipientId.endsWith('@g.us') ? recipientId : `${recipientId}@g.us`;
+    const raw = to.toString().trim();
+    if (raw.endsWith('@g.us') || raw.endsWith('@c.us')) {
+        return raw;
     }
-
-    // 2. If 'to' contains or ends with @c.us -> Personal Message
-    if (recipientId.includes('@c.us')) {
-        return recipientId.endsWith('@c.us') ? recipientId : `${recipientId}@c.us`;
-    }
-
-    // 3. Default (raw phone number without suffix) -> Clean phone number and append @c.us (Personal Message)
-    const cleanNum = recipientId.replace(/[+\s\-()]/g, '');
+    const cleanNum = raw.replace(/[+\s\-()]/g, '');
     return `${cleanNum}@c.us`;
 }
 
@@ -300,9 +303,12 @@ async function simulateTyping(client, recipientId) {
     }
 }
 
-// 3. Send message endpoint (supports text, local server filePath, image URL, and base64 media)
+// 3. Send message endpoint (supports text, server filePath, image URL, base64 media, and PDF documents)
 app.post('/send', async (req, res) => {
-    let { to, message, caption, filePath, localPath, imageUrl, mediaUrl, mediaBase64, mimetype, filename } = req.body;
+    const {
+        to, message, caption, filePath, localPath, imageUrl, mediaUrl,
+        mediaBase64, mimetype, filename, sendAsDocument
+    } = req.body;
 
     const textContent = message || caption || '';
     const fileInput = filePath || localPath;
@@ -313,13 +319,12 @@ app.post('/send', async (req, res) => {
     }
 
     if (clientState.status !== 'READY') {
-        return res.status(503).json({ error: 'WhatsApp client is not ready yet. Current status: ' + clientState.status });
+        return res.status(503).json({ error: `WhatsApp client is not ready yet. Current status: ${clientState.status}` });
     }
 
     try {
         const recipientId = formatRecipientId(to);
-        const isGroupChat = recipientId.endsWith('@g.us');
-        const chatType = isGroupChat ? 'GROUP' : 'PERSONAL';
+        const chatType = recipientId.endsWith('@g.us') ? 'GROUP' : 'PERSONAL';
 
         console.log(`Preparing to send ${chatType} message to ${recipientId}...`);
 
@@ -329,8 +334,13 @@ app.post('/send', async (req, res) => {
 
         let response;
         if (media) {
-            console.log(`Sending image/media message to ${chatType} chat (${recipientId})...`);
-            response = await client.sendMessage(recipientId, media, { caption: textContent });
+            const options = {};
+            if (textContent) options.caption = textContent;
+            if (sendAsDocument) options.sendMediaAsDocument = true;
+
+            const mediaLabel = sendAsDocument ? 'document' : 'media';
+            console.log(`Sending ${mediaLabel} message to ${chatType} chat (${recipientId})...`);
+            response = await client.sendMessage(recipientId, media, options);
         } else {
             console.log(`Sending text message to ${chatType} chat (${recipientId})...`);
             response = await client.sendMessage(recipientId, textContent, { linkPreview: false });
@@ -341,8 +351,8 @@ app.post('/send', async (req, res) => {
 
         res.json({
             success: true,
-            chatType: chatType,
-            messageId: messageId,
+            chatType,
+            messageId,
             to: recipientId,
             body: bodyContent
         });
@@ -353,7 +363,74 @@ app.post('/send', async (req, res) => {
     }
 });
 
-// 4. Fetch groups endpoint
+// 4. Bulk Broadcast endpoint
+app.post('/broadcast', async (req, res) => {
+    const {
+        recipients, message, caption, filePath, localPath, imageUrl, mediaUrl,
+        mediaBase64, mimetype, filename, sendAsDocument, delayMs
+    } = req.body;
+
+    if (!Array.isArray(recipients) || recipients.length === 0) {
+        return res.status(400).json({ error: 'Parameter "recipients" must be a non-empty array of phone numbers or group IDs.' });
+    }
+
+    if (clientState.status !== 'READY') {
+        return res.status(503).json({ error: `WhatsApp client is not ready yet. Current status: ${clientState.status}` });
+    }
+
+    const interval = Math.max(Number(delayMs) || 2000, 500);
+    console.log(`Starting bulk broadcast to ${recipients.length} recipients (Delay: ${interval}ms between messages)...`);
+
+    const textContent = message || caption || '';
+    const fileInput = filePath || localPath;
+    const urlInput = imageUrl || mediaUrl;
+
+    const results = [];
+    let sentCount = 0;
+    let failedCount = 0;
+
+    for (let i = 0; i < recipients.length; i++) {
+        const recipientRaw = recipients[i];
+        try {
+            const recipientId = formatRecipientId(recipientRaw);
+            const chatType = recipientId.endsWith('@g.us') ? 'GROUP' : 'PERSONAL';
+
+            const media = await resolveMediaPayload({ fileInput, urlInput, mediaBase64, mimetype, filename });
+
+            let response;
+            if (media) {
+                const options = {};
+                if (textContent) options.caption = textContent;
+                if (sendAsDocument) options.sendMediaAsDocument = true;
+                response = await client.sendMessage(recipientId, media, options);
+            } else {
+                response = await client.sendMessage(recipientId, textContent, { linkPreview: false });
+            }
+
+            const messageId = response?.id?._serialized || response?.id?.id || 'SENT';
+            sentCount++;
+            results.push({ to: recipientId, chatType, status: 'SUCCESS', messageId });
+
+            if (i < recipients.length - 1) {
+                await new Promise(r => setTimeout(r, interval));
+            }
+        } catch (err) {
+            failedCount++;
+            console.error(`Broadcast failure for recipient ${recipientRaw}:`, err.message || err);
+            results.push({ to: recipientRaw, status: 'FAILED', error: err.message || err });
+        }
+    }
+
+    res.json({
+        success: true,
+        total: recipients.length,
+        sentCount,
+        failedCount,
+        results
+    });
+});
+
+// 5. Fetch groups endpoint
 app.get('/groups', async (req, res) => {
     if (clientState.status !== 'READY') {
         return res.status(503).json({ error: 'WhatsApp client is not ready. Current status: ' + clientState.status });
@@ -381,17 +458,19 @@ app.get('/groups', async (req, res) => {
     }
 });
 
-// 5. Logout endpoint
+// 6. Logout endpoint
 app.post('/logout', async (req, res) => {
     if (clientState.status !== 'READY' && clientState.status !== 'AUTHENTICATED') {
         return res.status(400).json({ error: 'Client is not logged in.' });
     }
     try {
-        await client.logout();
-        res.json({ success: true, message: 'Logged out successfully.' });
+        // Respond to client first so HTTP connection isn't reset by browser teardown
+        res.json({ success: true, message: 'Logged out successfully. Client is re-initializing...' });
+
+        console.log('Logging out WhatsApp client...');
+        await client.logout().catch(err => console.warn('Logout warning:', err.message));
     } catch (err) {
-        console.error('Error logging out:', err);
-        res.status(500).json({ success: false, error: err.message });
+        console.error('Error during logout execution:', err);
     }
 });
 

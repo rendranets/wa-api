@@ -62,8 +62,9 @@ docker push rendrapratama/wa-api:latest
 | [`/status`](#1-check-status-get-status) | `GET` | None | Get client state (`READY`, `QR_READY`, `INITIALIZING`) & QR data |
 | [`/qr`](#2-qr-code-web-view-get-qr) | `GET` | Web View | Render interactive HTML web page for scanning QR code |
 | [`/send`](#3-send-message--media--document-post-send) | `POST` | Required (`READY`) | Send text, images, or document attachments to Personal or Group chats |
-| [`/groups`](#4-fetch-joined-groups-get-groups) | `GET` | Required (`READY`) | Retrieve all joined WhatsApp groups with group names and JID IDs |
-| [`/logout`](#5-logout-session-post-logout) | `POST` | Required (`READY`/`AUTH`) | Terminate active session and trigger re-initialization |
+| [`/broadcast`](#4-bulk-broadcast-post-broadcast) | `POST` | Required (`READY`) | Send bulk text or media messages to multiple recipients with delay |
+| [`/groups`](#5-fetch-joined-groups-get-groups) | `GET` | Required (`READY`) | Retrieve all joined WhatsApp groups with group names and JID IDs |
+| [`/logout`](#6-logout-session-post-logout) | `POST` | Required (`READY`/`AUTH`) | Terminate active session and trigger re-initialization |
 
 ---
 
@@ -186,7 +187,48 @@ curl -X POST http://localhost:3000/send \
 
 ---
 
-### 4. Fetch Joined Groups (`GET /groups`)
+### 4. Bulk Broadcast (`POST /broadcast`)
+
+Send a bulk text or media message to multiple recipients (personal numbers or groups) with automatic inter-message delay.
+
+- **URL:** `/broadcast`
+- **Method:** `POST`
+- **Headers:** `Content-Type: application/json`
+- **Payload Parameters:**
+  - `recipients` (Array, required): List of phone numbers or group IDs.
+  - `message` / `caption` (String, optional): Message text.
+  - `delayMs` (Number, optional): Inter-message delay in ms (default: `2000`, min: `500`).
+  - Supports all media parameters (`imageUrl`, `filePath`, `mediaBase64`, `sendAsDocument`, `isVoice`, `latitude`/`longitude`).
+
+- **cURL Example:**
+  ```bash
+  curl -X POST http://localhost:3000/broadcast \
+    -H "Content-Type: application/json" \
+    -d '{
+      "recipients": ["628123456789", "628987654321@c.us", "120363024849645229@g.us"],
+      "message": "📢 Important System Notification!",
+      "delayMs": 2500
+    }'
+  ```
+
+- **JSON Response (`200 OK`):**
+  ```json
+  {
+    "success": true,
+    "total": 3,
+    "sentCount": 3,
+    "failedCount": 0,
+    "results": [
+      { "to": "628123456789@c.us", "chatType": "PERSONAL", "status": "SUCCESS", "messageId": "..." },
+      { "to": "628987654321@c.us", "chatType": "PERSONAL", "status": "SUCCESS", "messageId": "..." },
+      { "to": "120363024849645229@g.us", "chatType": "GROUP", "status": "SUCCESS", "messageId": "..." }
+    ]
+  }
+  ```
+
+---
+
+### 5. Fetch Joined Groups (`GET /groups`)
 
 Fetch all WhatsApp group chats where the connected WhatsApp account is currently a participant.
 
@@ -215,7 +257,7 @@ Fetch all WhatsApp group chats where the connected WhatsApp account is currently
 
 ---
 
-### 5. Logout Session (`POST /logout`)
+### 6. Logout Session (`POST /logout`)
 
 Terminate the current WhatsApp Web session and clear active credentials.
 
@@ -318,6 +360,31 @@ def send_file(to, file_path, caption=""):
         print("[SUCCESS]", res.read().decode("utf-8"))
 
 send_file("628123456789@c.us", "FLOW.md", "Sending file!")
+```
+
+### 4. Bulk Broadcast Messages (`broadcast.py`)
+```python
+import json, urllib.request
+
+def send_broadcast(recipients, message, delay_ms=2000):
+    payload = {
+        "recipients": recipients,
+        "message": message,
+        "delayMs": delay_ms
+    }
+    req = urllib.request.Request(
+        "http://localhost:3000/broadcast",
+        data=json.dumps(payload).encode("utf-8"),
+        headers={"Content-Type": "application/json"}
+    )
+    with urllib.request.urlopen(req) as res:
+        print("[BROADCAST SUCCESS]", res.read().decode("utf-8"))
+
+send_broadcast(
+    recipients=["628123456789", "628987654321@c.us"],
+    message="📢 Hello from Bulk Broadcast!",
+    delay_ms=2000
+)
 ```
 
 ---
