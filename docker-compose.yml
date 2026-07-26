@@ -1,0 +1,18 @@
+services:
+  wa-api:
+    build: .
+    image: new-nexus.bri.co.id/bto/base/lno-wa-api:${IMAGE_TAG:-latest}
+    container_name: wa-api
+    ports:
+      - "3000:3000"
+    environment:
+      - HTTP_PROXY=${HTTP_PROXY:-}
+      - HTTPS_PROXY=${HTTPS_PROXY:-}
+      - http_proxy=${http_proxy:-}
+      - https_proxy=${https_proxy:-}
+    volumes:
+      - wa_auth_data:/usr/src/app/.wwebjs_auth
+    restart: unless-stopped
+
+volumes:
+  wa_auth_data:
