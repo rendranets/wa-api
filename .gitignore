@@ -1,5 +1,52 @@
+# Dependencies
 node_modules/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+lerna-debug.log*
+
+# WhatsApp Web.js Authentication & Browser Cache
 .wwebjs_auth/
 .wwebjs_cache/
-npm-debug.log
+.wwebjs_auth*
+SingletonLock
+
+# Environment Variables & Secret Configuration
+.env
+.env.local
+.env.*.local
+*.env
+
+# Runtime Logs
+*.log
+logs/
+
+# Python Cache (for python helper scripts)
+__pycache__/
+*.pyc
+*.pyo
+
+# Operating System Files
 .DS_Store
+.DS_Store?
+._*
+.Spotlight-V100
+.Trashes
+ehthumbs.db
+Thumbs.db
+Desktop.ini
+
+# Editor & IDE Directories
+.vscode/
+.idea/
+*.swp
+*.swo
+*.sublime-project
+*.sublime-workspace
+
+# file project
+send_image_url.py
+send_image.py
+send_message.py
+index_js_flowchart.png
+index_js_function_flowchart.png

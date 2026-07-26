@@ -1,7 +1,7 @@
 services:
   wa-api:
     build: .
-    image: rendranets/wa-api:${IMAGE_TAG:-latest}
+    image: rendrapratama/wa-api:${IMAGE_TAG:-latest}
     container_name: wa-api
     ports:
       - "3000:3000"

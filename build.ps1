@@ -20,8 +20,8 @@ $pkg.version = $newVersion
 $pkg | ConvertTo-Json -Depth 10 | Set-Content $pkgPath
 Write-Host "`n[VERSION] Bumped to v$newVersion" -ForegroundColor Green
 
-$imageName = "rendranets/wa-api:$newVersion"
-$imageLatest = "rendranets/wa-api:latest"
+$imageName = "rendrapratama/wa-api:$newVersion"
+$imageLatest = "rendrapratama/wa-api:latest"
 
 Write-Host "`n[BUILD] Building Docker image: $imageName...`n" -ForegroundColor Cyan
 

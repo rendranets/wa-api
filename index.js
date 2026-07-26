@@ -33,8 +33,8 @@ function cleanChromiumLocks(dir) {
 const app = express();
 const port = process.env.PORT || 3000;
 
-app.use(express.json());
-app.use(express.urlencoded({ extended: true }));
+app.use(express.json({ limit: '50mb' }));
+app.use(express.urlencoded({ limit: '50mb', extended: true }));
 
 let clientState = {
     status: 'INITIALIZING',
@@ -102,7 +102,7 @@ client.on('ready', async () => {
     clientState.qrCode = null;
     clientState.qrDataUrl = null;
     clientState.error = null;
-    
+
     try {
         await client.sendPresenceAvailable();
     } catch (err) {
@@ -189,9 +189,70 @@ app.get('/qr', (req, res) => {
     res.send(views.scanQrView(clientState.qrDataUrl, clientState.qrCode));
 });
 
+// Helper functions for /send endpoint
+
+function formatRecipientId(to) {
+    let recipientId = to.toString().trim();
+
+    // 1. If 'to' contains or ends with @g.us -> Group Message
+    if (recipientId.includes('@g.us')) {
+        return recipientId.endsWith('@g.us') ? recipientId : `${recipientId}@g.us`;
+    }
+
+    // 2. If 'to' contains or ends with @c.us -> Personal Message
+    if (recipientId.includes('@c.us')) {
+        return recipientId.endsWith('@c.us') ? recipientId : `${recipientId}@c.us`;
+    }
+
+    // 3. Default (raw phone number without suffix) -> Clean phone number and append @c.us (Personal Message)
+    const cleanNum = recipientId.replace(/[+\s\-()]/g, '');
+    return `${cleanNum}@c.us`;
+}
+
+async function resolveMediaPayload({ fileInput, urlInput, mediaBase64, mimetype, filename }) {
+    if (fileInput) {
+        const resolvedPath = path.resolve(fileInput);
+        if (!fs.existsSync(resolvedPath)) {
+            throw { status: 400, message: `Local file not found on server at: ${resolvedPath}` };
+        }
+        console.log(`Loading image from local server file path: ${resolvedPath}`);
+        return MessageMedia.fromFilePath(resolvedPath);
+    }
+
+    if (urlInput) {
+        try {
+            console.log(`Downloading image from URL: ${urlInput}`);
+            return await MessageMedia.fromUrl(urlInput, { unsafeMime: true });
+        } catch (err) {
+            throw { status: 400, message: `Failed to download image from URL: ${err.message}` };
+        }
+    }
+
+    if (mediaBase64) {
+        if (!mimetype) {
+            throw { status: 400, message: 'Parameter "mimetype" (e.g., "image/jpeg", "image/png") is required when providing "mediaBase64".' };
+        }
+        return new MessageMedia(mimetype, mediaBase64, filename || 'image.jpg');
+    }
+
+    return null;
+}
+
+async function simulateTyping(client, recipientId) {
+    try {
+        const chat = await client.getChatById(recipientId);
+        await chat.sendStateTyping();
+        const typingTime = Math.floor(Math.random() * 2000) + 1500;
+        await new Promise(resolve => setTimeout(resolve, typingTime));
+        await chat.clearState();
+    } catch (chatErr) {
+        console.warn('Could not simulate typing (normal for brand new chats):', chatErr.message);
+    }
+}
+
 // 3. Send message endpoint (supports text, local server filePath, image URL, and base64 media)
 app.post('/send', async (req, res) => {
-    let { to, message, caption, isGroup, filePath, localPath, imageUrl, mediaUrl, mediaBase64, mimetype, filename } = req.body;
+    let { to, message, caption, filePath, localPath, imageUrl, mediaUrl, mediaBase64, mimetype, filename } = req.body;
 
     const textContent = message || caption || '';
     const fileInput = filePath || localPath;
@@ -206,85 +267,39 @@ app.post('/send', async (req, res) => {
     }
 
     try {
-        let recipientId = to.toString().trim();
+        const recipientId = formatRecipientId(to);
+        const isGroupChat = recipientId.endsWith('@g.us');
+        const chatType = isGroupChat ? 'GROUP' : 'PERSONAL';
 
-        // Check if recipient is already formatted with suffix
-        if (!recipientId.endsWith('@c.us') && !recipientId.endsWith('@g.us')) {
-            if (isGroup) {
-                recipientId = `${recipientId}@g.us`;
-            } else {
-                // Auto-detect group patterns if isGroup is not specified but it contains a hyphen,
-                // or starts with 1203 which is typical for group IDs in wwebjs.
-                if (recipientId.includes('-') || (recipientId.startsWith('1203') && recipientId.length >= 17)) {
-                    recipientId = `${recipientId}@g.us`;
-                } else {
-                    // Remove any symbols like +, whitespace, or leading zeros if they are formatting issues
-                    recipientId = recipientId.replace(/[+\s\-()]/g, '');
-                    recipientId = `${recipientId}@c.us`;
-                }
-            }
-        }
+        console.log(`Preparing to send ${chatType} message to ${recipientId}...`);
 
-        console.log(`Preparing to send message to ${recipientId}...`);
+        const media = await resolveMediaPayload({ fileInput, urlInput, mediaBase64, mimetype, filename });
 
-        let media;
-        if (fileInput) {
-            const resolvedPath = path.resolve(fileInput);
-            if (!fs.existsSync(resolvedPath)) {
-                return res.status(400).json({ success: false, error: `Local file not found on server at: ${resolvedPath}` });
-            }
-            try {
-                console.log(`Loading image from local server file path: ${resolvedPath}`);
-                media = MessageMedia.fromFilePath(resolvedPath);
-            } catch (err) {
-                return res.status(500).json({ success: false, error: `Failed to load local file: ${err.message}` });
-            }
-        } else if (urlInput) {
-            try {
-                console.log(`Downloading image from URL: ${urlInput}`);
-                media = await MessageMedia.fromUrl(urlInput, { unsafeMime: true });
-            } catch (err) {
-                return res.status(400).json({ success: false, error: `Failed to download image from URL: ${err.message}` });
-            }
-        } else if (mediaBase64) {
-            if (!mimetype) {
-                return res.status(400).json({ error: 'Parameter "mimetype" (e.g., "image/jpeg", "image/png") is required when providing "mediaBase64".' });
-            }
-            media = new MessageMedia(mimetype, mediaBase64, filename || 'image.jpg');
-        }
-
-        // Emulate human behavior for the job scheduler by pretending to type
-        try {
-            const chat = await client.getChatById(recipientId);
-            await chat.sendStateTyping();
-            
-            // Random delay between 1.5 to 3.5 seconds
-            const typingTime = Math.floor(Math.random() * 2000) + 1500;
-            await new Promise(resolve => setTimeout(resolve, typingTime));
-            
-            await chat.clearState();
-        } catch (chatErr) {
-            console.warn('Could not simulate typing (this is normal for brand new chats):', chatErr.message);
-        }
+        await simulateTyping(client, recipientId);
 
         let response;
         if (media) {
-            console.log(`Sending image/media message to ${recipientId}...`);
+            console.log(`Sending image/media message to ${chatType} chat (${recipientId})...`);
             response = await client.sendMessage(recipientId, media, { caption: textContent });
         } else {
-            console.log(`Sending text message to ${recipientId}...`);
+            console.log(`Sending text message to ${chatType} chat (${recipientId})...`);
             response = await client.sendMessage(recipientId, textContent, { linkPreview: false });
         }
 
+        const messageId = response?.id?._serialized || response?.id?.id || 'SENT';
+        const bodyContent = response?.body || textContent;
+
         res.json({
             success: true,
-            messageId: response.id.id,
+            chatType: chatType,
+            messageId: messageId,
             to: recipientId,
-            body: response.body
+            body: bodyContent
         });
     } catch (err) {
         console.error('Error sending message:', err);
-        res.status(500).json({ success: false, error: err.message });
+        const statusCode = err.status || 500;
+        res.status(statusCode).json({ success: false, error: err.message || err });
     }
 });
 

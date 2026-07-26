@@ -30,8 +30,8 @@ rm -f package.json.bak
 
 echo -e "\n [VERSION] Bumped to v$NEW_VERSION"
 
-IMAGE_NAME="rendranets/wa-api:$NEW_VERSION"
-IMAGE_LATEST="rendranets/wa-api:latest"
+IMAGE_NAME="rendrapratama/wa-api:$NEW_VERSION"
+IMAGE_LATEST="rendrapratama/wa-api:latest"
 
 echo -e "\n [BUILD] Building Docker image: $IMAGE_NAME... \n"
 
