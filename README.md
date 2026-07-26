@@ -29,14 +29,9 @@ docker-compose up -d --build
 ```
 
 ### 2. Deploying & Releasing
-Use the automated build scripts to bump version in `package.json`, build the Docker image, tag it as `:latest`, and commit to GitHub.
+Use the automated build script (`build.sh`) to bump version in `package.json`, build the Docker image, tag it as `:latest`, and commit to GitHub.
 
-**For Windows (PowerShell):**
-```powershell
-powershell.exe -ExecutionPolicy Bypass -File .\build.ps1
-```
-
-**For Linux / Mac:**
+**Run Build Script (Linux, macOS, or Windows Git Bash / WSL):**
 ```bash
 chmod +x build.sh
 ./build.sh
