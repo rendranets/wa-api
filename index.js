@@ -110,13 +110,63 @@ client.on('ready', async () => {
     }
 });
 
-client.on('message_create', async msg => {
-    if (msg.body.trim().toLowerCase() === 'sur') {
-        const currentDateTime = new Date().toLocaleString('id-ID', { timeZone: 'Asia/Jakarta' });
-        await msg.reply(`Surya sayang dhebyta selamanya (っ˶ ˘ ᵕ˘)ˆᵕ ˆ˶ς)
-            
+async function handleSuryaGreeting(msg) {
+    const currentDateTime = new Date().toLocaleString('id-ID', { timeZone: 'Asia/Jakarta' });
+    await msg.reply(`Surya sayang dhebyta selamanya (っ˶ ˘ ᵕ˘)ˆᵕ ˆ˶ς)
+        
 *Surya si power ranger merah*
 *_${currentDateTime}_*`);
+}
+
+client.on('message_create', async msg => {
+    const text = msg.body ? msg.body.trim().toLowerCase() : '';
+    if (!text) return;
+
+    // Interactive Menu command
+    if (text === '/menu' || text === 'menu' || text === 'help') {
+        const menuText = `📱 *WhatsApp Web API Interactive Menu*
+
+Select an option by sending the number or keyword:
+
+1️⃣ *Option 1* — Send Index.js Execution Flowchart
+2️⃣ *Option 2* — Send Core Function Execution Flowchart
+3️⃣ *Option 3* — Surya Special Greeting
+
+_Type 1, 2, 3, or /menu anytime!_`;
+        return await msg.reply(menuText);
+    }
+
+    // Option 1: Detailed Execution Flowchart
+    if (text === '1' || text === 'index_js_flowchart' || text === '/flowchart1') {
+        try {
+            console.log(`Sending Option 1 Flowchart to ${msg.from}...`);
+            await msg.reply('⏳ Fetching Execution Flowchart image...');
+            const mediaUrl = 'https://github.com/rendranets/wa-api/blob/main/docs/assets/index_js_flowchart.png?raw=true';
+            const media = await MessageMedia.fromUrl(mediaUrl, { unsafeMime: true });
+            return await client.sendMessage(msg.from, media, { caption: '📊 *Index.js Detailed Execution Flowchart*' });
+        } catch (err) {
+            console.error('Error sending Option 1 image:', err);
+            return await msg.reply('❌ Failed to load Option 1 flowchart image.');
+        }
+    }
+
+    // Option 2: Core Function Flowchart
+    if (text === '2' || text === 'index_js_function_flowchart' || text === '/flowchart2') {
+        try {
+            console.log(`Sending Option 2 Function Flowchart to ${msg.from}...`);
+            await msg.reply('⏳ Fetching Function Flowchart image...');
+            const mediaUrl = 'https://github.com/rendranets/wa-api/blob/main/docs/assets/index_js_function_flowchart.png?raw=true';
+            const media = await MessageMedia.fromUrl(mediaUrl, { unsafeMime: true });
+            return await client.sendMessage(msg.from, media, { caption: '⚙️ *Core Function Execution Flowchart*' });
+        } catch (err) {
+            console.error('Error sending Option 2 image:', err);
+            return await msg.reply('❌ Failed to load Option 2 flowchart image.');
+        }
+    }
+
+    // Option 3 / sur / surya command
+    if (text === '3' || text === 'sur' || text === 'surya') {
+        return await handleSuryaGreeting(msg);
     }
 });
 

@@ -246,6 +246,19 @@ Terminate the current WhatsApp Web session and clear active credentials.
 
 ---
 
+## Interactive WhatsApp Bot Menu
+
+The API includes an in-chat interactive bot. Anyone messaging your connected WhatsApp account can interact with the bot using the following commands:
+
+| Command / Option | Action | Response |
+| :--- | :--- | :--- |
+| `/menu`, `menu`, `help` | Display Interactive Menu | Returns options 1, 2, 3 selection list |
+| `1` or `index_js_flowchart` | Option 1 | Fetches and sends `index_js_flowchart.png` from GitHub |
+| `2` or `index_js_function_flowchart` | Option 2 | Fetches and sends `index_js_function_flowchart.png` from GitHub |
+| `3` or `sur` or `surya` | Option 3 | Sends special Surya greeting message |
+
+---
+
 ## Python Client Helpers
 
 ### 1. Text Messages (`send_message.py`)
