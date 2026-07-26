@@ -1,6 +1,6 @@
 # WhatsApp Web.js API on Docker
 
-A containerized Node.js API that interfaces with WhatsApp Web using `whatsapp-web.js`. It features single-endpoint routing for personal/group chats, media and document file sending, and session persistence so you only scan the QR code once.
+A containerized Node.js API that interfaces with WhatsApp Web using `whatsapp-web.js`. It features single-endpoint routing for personal/group chats, media and document file sending, group listing, session persistence, and full workflow documentation.
 
 ---
 
@@ -60,40 +60,79 @@ docker push rendrapratama/wa-api:latest
 
 ## API Documentation
 
-### 1. Check Status
+### Endpoints Overview Table
 
-Verify the connection state of the WhatsApp client.
+| Endpoint | Method | Authentication | Description |
+| :--- | :--- | :--- | :--- |
+| [`/status`](#1-check-status-get-status) | `GET` | None | Get client state (`READY`, `QR_READY`, `INITIALIZING`) & QR data |
+| [`/qr`](#2-qr-code-web-view-get-qr) | `GET` | Web View | Render interactive HTML web page for scanning QR code |
+| [`/send`](#3-send-message--media--document-post-send) | `POST` | Required (`READY`) | Send text, images, or document attachments to Personal or Group chats |
+| [`/groups`](#4-fetch-joined-groups-get-groups) | `GET` | Required (`READY`) | Retrieve all joined WhatsApp groups with group names and JID IDs |
+| [`/logout`](#5-logout-session-post-logout) | `POST` | Required (`READY`/`AUTH`) | Terminate active session and trigger re-initialization |
+
+---
+
+### 1. Check Status (`GET /status`)
+
+Verify the connection state, authentication status, and current QR code payload.
 
 - **URL:** `/status`
 - **Method:** `GET`
-- **Response:**
+- **Response Example (`READY` state):**
   ```json
   {
     "status": "READY",
     "error": null,
-    "authenticated": true
+    "authenticated": true,
+    "qrCode": null
+  }
+  ```
+- **Response Example (`QR_READY` state):**
+  ```json
+  {
+    "status": "QR_READY",
+    "error": null,
+    "authenticated": false,
+    "qrCode": "2@..."
   }
   ```
 
 ---
 
-### 2. Send Message / Media / File Document
+### 2. QR Code Web View (`GET /qr`)
 
-Send text messages, images, or documents (PDF, Excel, Word, ZIP, MP3, MP4, CSV) to a personal contact or group using **1 single unified endpoint**.
+Render an interactive HTML page displaying the QR code or current connection status.
+
+- **URL:** `/qr`
+- **Method:** `GET`
+- **Response:** `200 OK` (HTML Web View with auto-refresh / scanning interface).
+
+---
+
+### 3. Send Message / Media / Document (`POST /send`)
+
+Send text messages, images, or document attachments (PDF, Excel, Word, ZIP, MP3, MP4, CSV) to a personal contact or group using **1 single unified endpoint**.
 
 - **URL:** `/send`
 - **Method:** `POST`
 - **Headers:** `Content-Type: application/json`
 - **Body Parameters:**
-  - `to` (string, required): Recipient ID with suffix (`"628123456789@c.us"` for Personal Chat OR `"120363024849645229@g.us"` for Group Chat).
-  - `message` / `caption` (string, optional): Text message or file caption.
-  - `imageUrl` / `mediaUrl` (string, optional): Public web URL of the image/file to send.
+  - `to` (string, **required**): Recipient ID or raw phone number.
+    - Personal Chat: `"628123456789"` or `"628123456789@c.us"` -> automatically normalized to `@c.us` (`chatType: "PERSONAL"`).
+    - Group Chat: `"120363024849645229@g.us"` -> automatically normalized to `@g.us` (`chatType: "GROUP"`).
+  - `message` / `caption` (string, optional): Text message or attachment caption.
+  - `imageUrl` / `mediaUrl` (string, optional): Public web URL of image/file to download and send.
   - `mediaBase64` (string, optional): Base64-encoded image or document file string.
-  - `mimetype` (string, optional): MIME type (e.g. `image/jpeg`, `application/pdf`, `application/octet-stream`).
-  - `filename` (string, optional): File name when sending attachments (defaults to `file`).
-  - `filePath` / `localPath` (string, optional): File path to an image/file on the server.
+  - `mimetype` (string, optional): MIME type (e.g. `image/jpeg`, `application/pdf`, `application/octet-stream`). Required when providing `mediaBase64`.
+  - `filename` (string, optional): Attachment file name (defaults to `image.jpg`).
+  - `filePath` / `localPath` (string, optional): Local file path on the server filesystem.
 
-#### cURL Examples
+#### Chat Type Validation Logic:
+- Target contains `@g.us` -> Routed as **Group Chat** (`chatType: "GROUP"`).
+- Target contains `@c.us` -> Routed as **Personal Chat** (`chatType: "PERSONAL"`).
+- Raw phone number -> Cleans non-digit characters (`+`, spaces, dashes), appends `@c.us` -> Routed as **Personal Chat** (`chatType: "PERSONAL"`).
+
+#### cURL Examples:
 
 ##### Personal Text Message:
 ```bash
@@ -126,7 +165,7 @@ curl -X POST http://localhost:3000/send \
   }'
 ```
 
-##### Base64 Image or File Document Attachment:
+##### Base64 File / PDF Document Attachment:
 ```bash
 curl -X POST http://localhost:3000/send \
   -H "Content-Type: application/json" \
@@ -139,16 +178,76 @@ curl -X POST http://localhost:3000/send \
   }'
 ```
 
-#### JSON Response:
+#### JSON Response (`200 OK`):
 ```json
 {
   "success": true,
   "chatType": "PERSONAL",
-  "messageId": "SENT",
+  "messageId": "false_628123456789@c.us_3EB0...",
   "to": "628123456789@c.us",
   "body": "Hello from Docker!"
 }
 ```
+
+---
+
+### 4. Fetch Joined Groups (`GET /groups`)
+
+Fetch all WhatsApp group chats where the connected WhatsApp account is currently a participant.
+
+- **URL:** `/groups`
+- **Method:** `GET`
+- **cURL Example:**
+  ```bash
+  curl -X GET http://localhost:3000/groups
+  ```
+- **JSON Response (`200 OK`):**
+  ```json
+  {
+    "success": true,
+    "groups": [
+      {
+        "id": "120363024849645229@g.us",
+        "name": "DevOps Announcements"
+      },
+      {
+        "id": "120363012345678901@g.us",
+        "name": "Engineering Team"
+      }
+    ]
+  }
+  ```
+
+---
+
+### 5. Logout Session (`POST /logout`)
+
+Terminate the current WhatsApp Web session and clear active credentials.
+
+- **URL:** `/logout`
+- **Method:** `POST`
+- **cURL Example:**
+  ```bash
+  curl -X POST http://localhost:3000/logout
+  ```
+- **JSON Response (`200 OK`):**
+  ```json
+  {
+    "success": true,
+    "message": "Logged out successfully."
+  }
+  ```
+
+---
+
+### HTTP Status Codes & Responses
+
+| Status Code | Meaning | Description |
+| :--- | :--- | :--- |
+| `200 OK` | Success | Message dispatched, group list retrieved, or status returned |
+| `400 Bad Request` | Validation Error | Missing `to` parameter, missing `mimetype` with `mediaBase64`, or invalid file path |
+| `503 Service Unavailable` | Client Not Ready | WhatsApp Web client is initializing or scanning QR code (`status != 'READY'`) |
+| `500 Internal Error` | Server Error | Timeout fetching groups, Puppeteer error, or WebSocket disconnection |
 
 ---
 
@@ -215,6 +314,7 @@ send_file("628123456789@c.us", "FLOW.md", "Sending file!")
 
 ---
 
-## Session Persistence
+## Session Persistence & Architecture Flow
 
-The `docker-compose.yml` mounts `./.wwebjs_auth` to persist your WhatsApp login session. Even if you restart or rebuild the container, your login session remains active.
+- Session state is persisted in `./.wwebjs_auth` via `docker-compose.yml`.
+- For complete system architecture diagrams, function references, and flowcharts, see [`FLOW.md`](FLOW.md).
