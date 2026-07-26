@@ -1,7 +1,7 @@
 services:
   wa-api:
     build: .
-    image: new-nexus.bri.co.id/bto/base/lno-wa-api:${IMAGE_TAG:-latest}
+    image: rendranets/wa-api:${IMAGE_TAG:-latest}
     container_name: wa-api
     ports:
       - "3000:3000"

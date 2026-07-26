@@ -12,7 +12,7 @@ A simple, containerized Node.js API that interfaces with WhatsApp Web using `wha
 ### Running the API
 
 1. Clone or copy these files into your workspace directory.
-2. Start the container (this will pull the pre-built image from Nexus if it's not already local):
+2. Start the container (this will pull the pre-built image from Docker Hub if it's not already local):
    ```bash
    docker-compose up -d
    ```
@@ -28,7 +28,7 @@ docker-compose up -d --build
 *This is perfectly safe for endless local trial and error.*
 
 ### 2. Deploying & Releasing (Continuous Integration)
-When you are happy with your local tests and are ready to release a new version to the team, use the automated build scripts. These scripts act as your CI/CD trigger: they permanently bump your version in `package.json`, build the official Docker image, tag it as `:latest`, and automatically commit and push your final code to Bitbucket.
+When you are happy with your local tests and are ready to release a new version to the team, use the automated build scripts. These scripts act as your CI/CD trigger: they permanently bump your version in `package.json`, build the official Docker image, tag it as `:latest`, and automatically commit and push your final code to GitHub.
 
 **For Windows (PowerShell):**
 ```powershell
@@ -43,9 +43,9 @@ chmod +x build.sh
 
 *(Note: The scripts will prompt you for a commit message and automatically run `git add .`, `git commit`, and `git push` for you.)*
 
-After the script finishes, you can push the built images to the Nexus registry:
+After the script finishes, you can push the built images to Docker Hub:
 ```bash
-docker push new-nexus.bri.co.id/bto/base/lno-wa-api:latest
+docker push rendranets/wa-api:latest
 # You can also push the specific version tag shown in the script output
 ```
 ### Troubleshooting
@@ -194,7 +194,7 @@ This project dynamically adapts its network settings based on standard OS-level 
 1. **Local Development (No Proxy):** By default, when running on your local machine, the container will bypass all proxies and connect to WhatsApp directly. This prevents local proxy blocking (e.g., `403 Forbidden` errors).
 2. **Production Server (Corporate Proxy):** When deployed to your Linux production server, simply export the standard proxy variable in your environment before starting the container:
    ```bash
-   export HTTPS_PROXY="http://proxy2.bri.co.id:1707"
+   export HTTPS_PROXY="[your_proxy_server]"
    docker-compose up -d
    ```
    Docker Compose will securely pass this variable to the Node API. The application will detect it and automatically configure Chromium and WebRTC to strictly route all WhatsApp Web traffic through the corporate proxy.

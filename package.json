@@ -1,6 +1,6 @@
 {
     "name":  "wa-api",
-    "version": "1.0.7",
+    "version": "1.0.8",
     "description":  "WhatsApp Web.js API on Docker",
     "main":  "index.js",
     "scripts":  {

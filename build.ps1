@@ -1,10 +1,8 @@
 # 0. Check Docker Login Status
-Write-Host "`n[AUTH] Verifying Nexus registry login..." -ForegroundColor Cyan
+Write-Host "`n[AUTH] Verifying Docker Hub login..." -ForegroundColor Cyan
 $dockerConfig = "$env:USERPROFILE\.docker\config.json"
-if (-not (Test-Path $dockerConfig) -or -not ((Get-Content $dockerConfig -Raw) -match "new-nexus.bri.co.id")) {
-    Write-Host "`n[ERROR] You are not logged into the Nexus registry." -ForegroundColor Red
-    Write-Host "Please run: docker login new-nexus.bri.co.id`n" -ForegroundColor Yellow
-    exit 1
+if (-not (Test-Path $dockerConfig)) {
+    Write-Host "`n[WARNING] Docker configuration file not found. Ensure you are logged in using: docker login`n" -ForegroundColor Yellow
 }
 
 # 1. Read package.json
@@ -22,8 +20,8 @@ $pkg.version = $newVersion
 $pkg | ConvertTo-Json -Depth 10 | Set-Content $pkgPath
 Write-Host "`n[VERSION] Bumped to v$newVersion" -ForegroundColor Green
 
-$imageName = "new-nexus.bri.co.id/bto/base/lno-wa-api:$newVersion"
-$imageLatest = "new-nexus.bri.co.id/bto/base/lno-wa-api:latest"
+$imageName = "rendranets/wa-api:$newVersion"
+$imageLatest = "rendranets/wa-api:latest"
 
 Write-Host "`n[BUILD] Building Docker image: $imageName...`n" -ForegroundColor Cyan
 
@@ -41,11 +39,11 @@ try {
     if ($LASTEXITCODE -ne 0) { throw "docker tag failed" }
 
     Write-Host "`n[SUCCESS] Image built and tagged successfully." -ForegroundColor Green
-    Write-Host "`nTo push these images to Nexus, you can run:"
+    Write-Host "`nTo push these images to Docker Hub, you can run:"
     Write-Host "docker push $imageName"
     Write-Host "docker push $imageLatest`n"
 
-    # 6. Push to Git (Bitbucket)
+    # 6. Push to Git (GitHub)
     Write-Host "`n[GIT] Current Remote:" -ForegroundColor Cyan
     git remote -v
 
@@ -55,7 +53,7 @@ try {
         Write-Host "`n[GIT] Committing code..." -ForegroundColor Cyan
         git add .
         git commit -m "$commitMessage"
-        Write-Host "`n[GIT] Pushing to Bitbucket..." -ForegroundColor Cyan
+        Write-Host "`n[GIT] Pushing to GitHub..." -ForegroundColor Cyan
         git push
         if ($LASTEXITCODE -ne 0) {
             Write-Host "`n[ERROR] Git push failed!" -ForegroundColor Red
@@ -66,7 +64,7 @@ try {
             $pkg | ConvertTo-Json -Depth 10 | Set-Content $pkgPath
             exit 1
         }
-        Write-Host "`n[SUCCESS] Code pushed to Bitbucket successfully!`n" -ForegroundColor Green
+        Write-Host "`n[SUCCESS] Code pushed to GitHub successfully!`n" -ForegroundColor Green
     } else {
         Write-Host "`n[WARNING] Commit message is empty. Skipping Git Push.`n" -ForegroundColor Yellow
     }

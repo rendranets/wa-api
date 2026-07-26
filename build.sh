@@ -1,11 +1,9 @@
 #!/bin/bash
 
 # 0. Check Docker Login Status
-echo -e "\n[AUTH] Verifying Nexus registry login..."
-if ! grep -q "new-nexus.bri.co.id" ~/.docker/config.json 2>/dev/null; then
-    echo -e "\n[ERROR] You are not logged into the Nexus registry."
-    echo -e "Please run: docker login new-nexus.bri.co.id\n"
-    exit 1
+echo -e "\n[AUTH] Verifying Docker Hub login..."
+if [ ! -f ~/.docker/config.json ]; then
+    echo -e "\n[WARNING] Docker configuration file not found. Ensure you are logged in using: docker login\n"
 fi
 
 # 1. Read package.json version
@@ -32,8 +30,8 @@ rm -f package.json.bak
 
 echo -e "\n [VERSION] Bumped to v$NEW_VERSION"
 
-IMAGE_NAME="new-nexus.bri.co.id/bto/base/lno-wa-api:$NEW_VERSION"
-IMAGE_LATEST="new-nexus.bri.co.id/bto/base/lno-wa-api:latest"
+IMAGE_NAME="rendranets/wa-api:$NEW_VERSION"
+IMAGE_LATEST="rendranets/wa-api:latest"
 
 echo -e "\n [BUILD] Building Docker image: $IMAGE_NAME... \n"
 
@@ -52,11 +50,11 @@ if ! docker tag "$IMAGE_NAME" "$IMAGE_LATEST"; then
 fi
 
 echo -e "\n [SUCCESS] Image built and tagged successfully."
-echo -e "\n To push these images to Nexus, you can run:"
+echo -e "\n To push these images to Docker Hub, you can run:"
 echo "docker push $IMAGE_NAME"
 echo -e "docker push $IMAGE_LATEST \n"
 
-# 6. Push to Git (Bitbucket)
+# 6. Push to Git (GitHub)
 echo -e "\n[GIT] Current Remote:"
 git remote -v
 
@@ -66,7 +64,7 @@ if [ -n "$COMMIT_MESSAGE" ]; then
     echo -e "\n[GIT] Committing code..."
     git add .
     git commit -m "$COMMIT_MESSAGE"
-    echo -e "\n[GIT] Pushing to Bitbucket..."
+    echo -e "\n[GIT] Pushing to GitHub..."
     if ! git push; then
         echo -e "\n[ERROR] Git push failed!"
         echo -e "[ROLLBACK] Undoing commit..."
@@ -76,7 +74,7 @@ if [ -n "$COMMIT_MESSAGE" ]; then
         rm -f package.json.bak
         exit 1
     fi
-    echo -e "\n[SUCCESS] Code pushed to Bitbucket successfully!\n"
+    echo -e "\n[SUCCESS] Code pushed to GitHub successfully!\n"
 else
     echo -e "\n[WARNING] Commit message is empty. Skipping Git Push.\n"
 fi

@@ -9,11 +9,11 @@ if [ $? -ne 0 ]; then
     exit 1
 fi
 
-echo -e "\n[2/4] Pulling latest Docker image from Nexus..."
-# Note: Ensure you are logged into Docker (docker login new-nexus.bri.co.id)
+echo -e "\n[2/4] Pulling latest Docker image from Docker Hub..."
+# Note: Ensure you are logged into Docker (docker login)
 docker compose pull
 if [ $? -ne 0 ]; then
-    echo -e "\n[ERROR] Docker pull failed. Check your Nexus login or network."
+    echo -e "\n[ERROR] Docker pull failed. Check your Docker Hub connection or login."
     exit 1
 fi
 
