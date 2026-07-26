@@ -312,4 +312,4 @@ send_file("628123456789@c.us", "FLOW.md", "Sending file!")
 ## Session Persistence & Architecture Flow
 
 - Session state is persisted in `./.wwebjs_auth` via `docker-compose.yml`.
-- For complete system architecture diagrams, function references, and flowcharts, see [`FLOW.md`](FLOW.md).
+- For complete system architecture diagrams, function references, and flowcharts, see [`FLOW.md`](docs/FLOW.md).

@@ -1,6 +1,6 @@
 # WhatsApp Web API - System & Function Execution Flow
 
-This document details the complete 4-layer system architecture, function execution workflow, and `@g.us` vs `@c.us` routing logic for [`index.js`](index.js).
+This document details the complete 4-layer system architecture, function execution workflow, and `@g.us` vs `@c.us` routing logic for [`index.js`](../index.js).
 
 ---
 
@@ -65,9 +65,6 @@ flowchart TD
     RESP --> CLI1
 ```
 
-![System Architecture Overview](./system_architecture_flowchart.png)
-
----
 
 ## 2. Core Functions Execution Flowchart
 
@@ -127,19 +124,16 @@ flowchart TD
     end
 ```
 
-![Core Function Execution Flowchart](./index_js_function_flowchart.png)
-
----
 
 ## 3. Function Reference & Execution Table
 
 | Layer | Function Name | Location | Description |
 | :--- | :--- | :--- | :--- |
-| **Startup** | `cleanChromiumLocks(dir)` | [`index.js#L10`](index.js#L10) | Removes stale Chromium `SingletonLock` files before browser initialization |
-| **Routing** | `formatRecipientId(to)` | [`index.js#L194`](index.js#L194) | Auto-routes recipient to `@c.us` (Personal) or `@g.us` (Group) |
-| **Payload** | `resolveMediaPayload(options)` | [`index.js#L222`](index.js#L222) | Resolves server files, URLs, or Base64 into WhatsApp `MessageMedia` |
-| **UX** | `simulateTyping(client, recipientId)` | [`index.js#L255`](index.js#L255) | Simulates human typing delay (1.5s–3.5s) before message dispatch |
-| **Lifecycle** | `handleShutdown(signal)` | [`index.js#L346`](index.js#L346) | Destroys browser process safely on container shutdown |
+| **Startup** | `cleanChromiumLocks(dir)` | [`index.js#L10`](../index.js#L10) | Removes stale Chromium `SingletonLock` files before browser initialization |
+| **Routing** | `formatRecipientId(to)` | [`index.js#L194`](../index.js#L194) | Auto-routes recipient to `@c.us` (Personal) or `@g.us` (Group) |
+| **Payload** | `resolveMediaPayload(options)` | [`index.js#L222`](../index.js#L222) | Resolves server files, URLs, or Base64 into WhatsApp `MessageMedia` |
+| **UX** | `simulateTyping(client, recipientId)` | [`index.js#L255`](../index.js#L255) | Simulates human typing delay (1.5s–3.5s) before message dispatch |
+| **Lifecycle** | `handleShutdown(signal)` | [`index.js#L346`](../index.js#L346) | Destroys browser process safely on container shutdown |
 
 ---
 
