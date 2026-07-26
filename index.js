@@ -5,6 +5,8 @@ const qrcodeTerminal = require('qrcode-terminal');
 const fs = require('fs');
 const path = require('path');
 const views = require('./views');
+const db = require('./db');
+const handoverHandler = require('./handoverHandler');
 
 // Clean stale Chromium locks
 function cleanChromiumLocks(dir) {
@@ -35,6 +37,10 @@ const port = process.env.PORT || 3000;
 
 app.use(express.json({ limit: '50mb' }));
 app.use(express.urlencoded({ limit: '50mb', extended: true }));
+
+// Serve Dashboard Static Files
+app.use('/dashboard', express.static(path.join(__dirname, 'public')));
+
 
 let clientState = {
     status: 'INITIALIZING',
@@ -133,6 +139,10 @@ async function sendUrlImage(msg, name, mediaUrl, caption) {
 client.on('message_create', async msg => {
     const text = msg.body ? msg.body.trim().toLowerCase() : '';
     if (!text) return;
+
+    // Check Handover Bot Commands & Interactive Steps
+    const handoverHandled = await handoverHandler.handleHandoverMessage(msg);
+    if (handoverHandled !== false) return;
 
     // Interactive Menu command
     if (text === '/menu' || text === 'menu' || text === 'help') {
@@ -295,7 +305,7 @@ async function simulateTyping(client, recipientId) {
     try {
         const chat = await client.getChatById(recipientId);
         await chat.sendStateTyping();
-        const typingTime = Math.floor(Math.random() * 2000) + 1500;
+        const typingTime = Math.floor(Math.random() * 1500) + 800;
         await new Promise(resolve => setTimeout(resolve, typingTime));
         await chat.clearState();
     } catch (chatErr) {
@@ -378,7 +388,7 @@ app.post('/broadcast', async (req, res) => {
         return res.status(503).json({ error: `WhatsApp client is not ready yet. Current status: ${clientState.status}` });
     }
 
-    const interval = Math.max(Number(delayMs) || 2000, 500);
+    const interval = Math.max(Number(delayMs) || 1000, 300);
     console.log(`Starting bulk broadcast to ${recipients.length} recipients (Delay: ${interval}ms between messages)...`);
 
     const textContent = message || caption || '';
@@ -458,19 +468,134 @@ app.get('/groups', async (req, res) => {
     }
 });
 
-// 6. Logout endpoint
-app.post('/logout', async (req, res) => {
-    if (clientState.status !== 'READY' && clientState.status !== 'AUTHENTICATED') {
-        return res.status(400).json({ error: 'Client is not logged in.' });
-    }
-    try {
-        // Respond to client first so HTTP connection isn't reset by browser teardown
-        res.json({ success: true, message: 'Logged out successfully. Client is re-initializing...' });
+// Handover REST API Endpoints for Web Dashboard
 
-        console.log('Logging out WhatsApp client...');
-        await client.logout().catch(err => console.warn('Logout warning:', err.message));
+// GET /api/handovers - List handovers (filtered by date if provided, default today)
+app.get('/api/handovers', async (req, res) => {
+    try {
+        const dateParam = req.query.date || new Date().toISOString().split('T')[0];
+        const [rows] = await db.query('SELECT * FROM handovers WHERE handover_date = ? ORDER BY id ASC', [dateParam]);
+        res.json({ success: true, date: dateParam, data: rows });
     } catch (err) {
-        console.error('Error during logout execution:', err);
+        console.error('API Error (GET /api/handovers):', err);
+        res.status(500).json({ success: false, error: err.message });
+    }
+});
+
+// GET /api/handovers/:id - Get single handover
+app.get('/api/handovers/:id', async (req, res) => {
+    try {
+        const [rows] = await db.query('SELECT * FROM handovers WHERE id = ?', [req.params.id]);
+        if (rows.length === 0) {
+            return res.status(404).json({ success: false, error: 'Handover not found' });
+        }
+        res.json({ success: true, data: rows[0] });
+    } catch (err) {
+        console.error('API Error (GET /api/handovers/:id):', err);
+        res.status(500).json({ success: false, error: err.message });
+    }
+});
+
+// POST /api/handovers - Create handover
+app.post('/api/handovers', async (req, res) => {
+    try {
+        const {
+            handover_date,
+            category,
+            name,
+            sop_mop_link,
+            activity_link,
+            environment,
+            pic_phone,
+            description,
+            teams_link,
+            shift,
+            status
+        } = req.body;
+
+        const normalizedPic = handoverHandler.normalizePicPhone(pic_phone);
+
+        const insertSQL = `
+            INSERT INTO handovers 
+            (handover_date, category, name, sop_mop_link, activity_link, environment, pic_phone, description, teams_link, shift, status)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        `;
+
+        const [result] = await db.query(insertSQL, [
+            handover_date,
+            category,
+            name,
+            sop_mop_link || null,
+            activity_link || null,
+            environment || null,
+            normalizedPic,
+            description,
+            teams_link || null,
+            shift,
+            status || 'pending'
+        ]);
+
+        res.json({ success: true, message: 'Handover created', id: result.insertId });
+    } catch (err) {
+        console.error('API Error (POST /api/handovers):', err);
+        res.status(500).json({ success: false, error: err.message });
+    }
+});
+
+// PUT /api/handovers/:id - Update handover
+app.put('/api/handovers/:id', async (req, res) => {
+    try {
+        const id = req.params.id;
+        const body = req.body;
+
+        const [existing] = await db.query('SELECT * FROM handovers WHERE id = ?', [id]);
+        if (existing.length === 0) {
+            return res.status(404).json({ success: false, error: 'Handover not found' });
+        }
+
+        const current = existing[0];
+        const updatedDate = body.handover_date || current.handover_date;
+        const updatedCategory = body.category || current.category;
+        const updatedName = body.name || current.name;
+        const updatedSop = body.sop_mop_link !== undefined ? body.sop_mop_link : current.sop_mop_link;
+        const updatedActivity = body.activity_link !== undefined ? body.activity_link : current.activity_link;
+        const updatedEnv = body.environment !== undefined ? body.environment : current.environment;
+        const updatedPic = body.pic_phone ? handoverHandler.normalizePicPhone(body.pic_phone) : current.pic_phone;
+        const updatedDesc = body.description || current.description;
+        const updatedTeams = body.teams_link !== undefined ? body.teams_link : current.teams_link;
+        const updatedShift = body.shift || current.shift;
+        const updatedStatus = body.status || current.status;
+
+        const updateSQL = `
+            UPDATE handovers SET
+            handover_date = ?, category = ?, name = ?, sop_mop_link = ?, activity_link = ?,
+            environment = ?, pic_phone = ?, description = ?, teams_link = ?, shift = ?, status = ?
+            WHERE id = ?
+        `;
+
+        await db.query(updateSQL, [
+            updatedDate, updatedCategory, updatedName, updatedSop, updatedActivity,
+            updatedEnv, updatedPic, updatedDesc, updatedTeams, updatedShift, updatedStatus, id
+        ]);
+
+        res.json({ success: true, message: 'Handover updated successfully' });
+    } catch (err) {
+        console.error('API Error (PUT /api/handovers/:id):', err);
+        res.status(500).json({ success: false, error: err.message });
+    }
+});
+
+// DELETE /api/handovers/:id - Delete handover
+app.delete('/api/handovers/:id', async (req, res) => {
+    try {
+        const [result] = await db.query('DELETE FROM handovers WHERE id = ?', [req.params.id]);
+        if (result.affectedRows === 0) {
+            return res.status(404).json({ success: false, error: 'Handover not found' });
+        }
+        res.json({ success: true, message: 'Handover deleted successfully' });
+    } catch (err) {
+        console.error('API Error (DELETE /api/handovers/:id):', err);
+        res.status(500).json({ success: false, error: err.message });
     }
 });
 

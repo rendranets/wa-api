@@ -10,9 +10,37 @@ services:
       - HTTPS_PROXY=${HTTPS_PROXY:-}
       - http_proxy=${http_proxy:-}
       - https_proxy=${https_proxy:-}
+      - DB_HOST=${DB_HOST:-db}
+      - DB_USER=${DB_USER:-handover_user}
+      - DB_PASSWORD=${DB_PASSWORD:-handover_pass}
+      - DB_NAME=${DB_NAME:-handover_db}
+      - DB_PORT=${DB_PORT:-3306}
     volumes:
       - wa_auth_data:/usr/src/app/.wwebjs_auth
     restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+
+  db:
+    image: mysql:8.0
+    container_name: wa-api-db
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:-rootpass}
+      MYSQL_DATABASE: ${DB_NAME:-handover_db}
+      MYSQL_USER: ${DB_USER:-handover_user}
+      MYSQL_PASSWORD: ${DB_PASSWORD:-handover_pass}
+    ports:
+      - "3306:3306"
+    volumes:
+      - mysql_data:/var/lib/mysql
+    healthcheck:
+      test: [ "CMD", "mysqladmin", "ping", "-h", "localhost", "-u", "root", "-prootpass" ]
+      interval: 5s
+      timeout: 5s
+      retries: 10
 
 volumes:
   wa_auth_data:
+  mysql_data:
